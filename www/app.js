@@ -615,20 +615,35 @@ function buildMonthlyPdf() {
 document.getElementById("btn-share-pdf").onclick = async () => {
   const result = buildMonthlyPdf();
   if (!result) return;
-  const blob = result.doc.output("blob");
-  const file = new File([blob], result.fileName, { type: "application/pdf" });
+  const button = document.getElementById("btn-share-pdf");
+  button.disabled = true;
+  const originalText = button.textContent;
+  button.textContent = "Preparing PDF...";
   try {
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: "Turf Ledger - " + result.monthLabel, text: "Monthly Turf Ledger records" });
-      showToast("PDF ready to share");
-    } else {
-      result.doc.save(result.fileName);
-      showToast("PDF downloaded. You can share it from your Downloads folder.");
+    const blob = result.doc.output("blob");
+    if (window.savePdfNative) {
+      const handled = await window.savePdfNative(blob, result.fileName, "Turf Ledger - " + result.monthLabel);
+      if (handled) {
+        showToast("PDF prepared. Choose Files or Drive in the Android share panel to save it.");
+        return;
+      }
     }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = result.fileName;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast("PDF download started.");
   } catch (error) {
-    if (error && error.name === "AbortError") return;
-    result.doc.save(result.fileName);
-    showToast("PDF saved. You can share it from your Downloads folder.");
+    console.error("PDF export failed:", error);
+    alert("Could not create or save the PDF. Please try again. " + (error?.message || ""));
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
   }
 };
 
