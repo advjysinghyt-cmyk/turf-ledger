@@ -26,6 +26,7 @@ jobs:
       - name: Install dependencies & generate Android project
         run: |
           npm install
+          npx esbuild www/native-pdf.js --bundle --format=iife --outfile=www/native-pdf.bundle.js
           npx cap add android
           npx cap sync android
 
